@@ -14,6 +14,8 @@
     "infra:reset": "docker compose down -v && docker compose up -d --wait",
     "dev": "npm run dev -w @fena/orders",
     "build": "npm run build --workspaces",
-    "db:migrate": "npm run db:migrate -w @fena/orders"
+    "db:migrate": "npm run db:migrate -w @fena/orders",
+    "db:seed": "npm run db:seed -w @fena/orders",
+    "db:setup": "npm run build && npm run db:migrate && npm run db:seed"
   }
 }
