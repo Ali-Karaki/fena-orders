@@ -1,14 +1,17 @@
 import { Controller, Get } from '@nestjs/common';
-import { HealthCheck, HealthCheckService } from '@nestjs/terminus';
+import { HealthCheck, HealthCheckService, TypeOrmHealthIndicator } from '@nestjs/terminus';
 
 @Controller('health')
 export class HealthController {
-  constructor(private readonly health: HealthCheckService) {}
+  constructor(
+    private readonly health: HealthCheckService,
+    private readonly db: TypeOrmHealthIndicator,
+  ) {}
 
-  /** Liveness for now; Postgres and Redis checks are added with those connections. */
+  /** Ready when Postgres answers. The Redis check is added with the queue. */
   @Get()
   @HealthCheck()
   check() {
-    return this.health.check([]);
+    return this.health.check([() => this.db.pingCheck('postgres')]);
   }
 }

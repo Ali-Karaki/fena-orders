@@ -7,7 +7,8 @@
     "dev": "npm run build && concurrently -k -n tsc,api,worker -c gray,blue,magenta \"tsc -p tsconfig.build.json --watch --preserveWatchOutput\" \"node --watch --enable-source-maps dist/main.api.js\" \"node --watch --enable-source-maps dist/main.worker.js\"",
     "start:api": "node --enable-source-maps dist/main.api.js",
     "start:worker": "node --enable-source-maps dist/main.worker.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "db:migrate": "node --enable-source-maps dist/scripts/migrate.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.6.3",
@@ -15,14 +16,18 @@
     "@nestjs/core": "^12.6.3",
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/terminus": "^12.2.1",
+    "@nestjs/typeorm": "^12.0.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "pg": "^8.23.1",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.2"
+    "rxjs": "^7.8.2",
+    "typeorm": "^1.1.4"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
     "concurrently": "^10.1.0",
     "typescript": "~6.0"
   }

@@ -13,6 +13,7 @@
     "infra:down": "docker compose down",
     "infra:reset": "docker compose down -v && docker compose up -d --wait",
     "dev": "npm run dev -w @fena/orders",
-    "build": "npm run build --workspaces"
+    "build": "npm run build --workspaces",
+    "db:migrate": "npm run db:migrate -w @fena/orders"
   }
 }
