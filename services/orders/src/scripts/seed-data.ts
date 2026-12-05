@@ -1,3 +1,4 @@
+import { randomInt, seededRandom } from '../domain/random.js';
 import type { Category, Country, Currency } from '../domain/types.js';
 
 /**
@@ -6,20 +7,8 @@ import type { Category, Country, Currency } from '../domain/types.js';
  * hand-written parts cover each edge case the rules care about.
  */
 
-/** mulberry32: a tiny deterministic PRNG. */
-function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const random = rng(20261209);
-const int = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
+const random = seededRandom(20261209);
+const int = (min: number, max: number) => randomInt(random, min, max);
 
 /** A v4-shaped UUID from the seeded generator, so ids are stable between runs. */
 function uuid(): string {
