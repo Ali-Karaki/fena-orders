@@ -1,0 +1,19 @@
+{
+  "name": "@fena/notifications-stub",
+  "private": true,
+  "type": "module",
+  "description": "Stands in for Fena's Notifications service: consumes order events and logs the emails it would send.",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "npm run build && concurrently -k -n tsc,stub -c gray,green \"tsc -p tsconfig.build.json --watch --preserveWatchOutput\" \"node --watch --enable-source-maps dist/main.js\"",
+    "start": "node --enable-source-maps dist/main.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "concurrently": "^10.1.0",
+    "typescript": "~6.0",
+    "vitest": "^5.1.2"
+  }
+}
