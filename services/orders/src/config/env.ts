@@ -18,6 +18,11 @@ export class Env {
   @IsInt()
   @Min(1)
   ORDER_EXPIRY_SECONDS: number = 600;
+
+  /** How often each worker looks for expired orders (plan H7). Payment refuses on time anyway. */
+  @IsInt()
+  @Min(100)
+  EXPIRY_SWEEP_INTERVAL_MS: number = 5000;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {

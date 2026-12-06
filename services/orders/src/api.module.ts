@@ -8,13 +8,15 @@ import { HealthController } from './health/health.controller.js';
 import { IdempotencyService } from './idempotency/idempotency.service.js';
 import { OrdersController } from './orders/orders.controller.js';
 import { OrdersService } from './orders/orders.service.js';
+import { PaymentsController } from './payments/payments.controller.js';
+import { PaymentsService } from './payments/payments.service.js';
 import { ProductsController } from './products/products.controller.js';
 import { ProductsService } from './products/products.service.js';
 
 /** The HTTP process. Holds no state in memory, so any number of instances can run. */
 @Module({
   imports: [AppConfigModule, DatabaseModule, TerminusModule],
-  controllers: [HealthController, ProductsController, CustomersController, OrdersController],
-  providers: [ProductsService, CustomersService, OrdersService, IdempotencyService],
+  controllers: [HealthController, ProductsController, CustomersController, OrdersController, PaymentsController],
+  providers: [ProductsService, CustomersService, OrdersService, IdempotencyService, PaymentsService],
 })
 export class ApiModule {}

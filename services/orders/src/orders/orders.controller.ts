@@ -49,4 +49,10 @@ export class OrdersController {
   get(@Param('id', new ParseUUIDPipe()) id: string): Promise<OrderView> {
     return this.orders.get(id);
   }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(@Param('id', new ParseUUIDPipe()) id: string): Promise<OrderView> {
+    return this.orders.cancel(id);
+  }
 }

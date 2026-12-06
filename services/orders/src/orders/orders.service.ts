@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
-import type { DataSource, EntityManager } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import type { Env } from '../config/env.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { DomainError } from '../domain/errors.js';
@@ -11,33 +11,12 @@ import { addToOutbox } from '../outbox/outbox.js';
 import { Product } from '../products/product.entity.js';
 import type { OrderRequest } from './dto.js';
 import { draftOrder } from './order-draft.js';
+import { eventPayload, loadOrderView } from './order-loading.js';
 import { OrderLine } from './order-line.entity.js';
+import { cancelUnpaid, expireIfDue, lockOrder } from './order-transitions.js';
 import { Order } from './order.entity.js';
-import { toOrderView, type OrderView } from './order.view.js';
-import { PaymentAttempt } from './payment-attempt.entity.js';
+import type { OrderView } from './order.view.js';
 import { toQuoteView, type QuoteView } from './quote.view.js';
-
-/** The order as other services see it in events: the view without what only the UI needs. */
-export function eventPayload(view: OrderView, extra: Record<string, unknown> = {}): Record<string, unknown> {
-  const { actions: _actions, paymentAttempts: _attempts, ...order } = view;
-  return { orderId: view.id, ...extra, order };
-}
-
-/** Database time, so every instance agrees on "now" whatever its own clock says. */
-export async function dbNow(manager: EntityManager): Promise<Date> {
-  const [row]: { now: Date }[] = await manager.query('SELECT now() AS now');
-  return row.now;
-}
-
-export async function loadOrderView(manager: EntityManager, id: string): Promise<OrderView> {
-  const order = await manager.getRepository(Order).findOneBy({ id });
-  if (!order) throw new DomainError('order_not_found', 'Order not found.', 404);
-  // One after another: inside a transaction the manager has a single connection.
-  const lines = await manager.getRepository(OrderLine).findBy({ orderId: id });
-  const attempts = await manager.getRepository(PaymentAttempt).findBy({ orderId: id });
-  const now = await dbNow(manager);
-  return toOrderView(order, lines, attempts, now);
-}
 
 @Injectable()
 export class OrdersService {
@@ -131,5 +110,23 @@ export class OrdersService {
 
   get(id: string): Promise<OrderView> {
     return loadOrderView(this.db.manager, id);
+  }
+
+  /**
+   * The customer cancels an unpaid order (plan A3): stock goes back and it counts as abandoned.
+   * If its window has already passed, it is expired instead and the cancel is refused.
+   */
+  async cancel(id: string): Promise<OrderView> {
+    const { expired, view } = await this.db.transaction(async (m) => {
+      const order = await lockOrder(m, id);
+      if (await expireIfDue(m, order)) return { expired: true, view: null };
+      if (order.status !== 'pending_payment') {
+        throw new DomainError('order_not_cancellable', `Order #${order.number} is ${order.status} and can no longer be cancelled.`, 409);
+      }
+      await cancelUnpaid(m, order, 'customer', 'cancelled');
+      return { expired: false, view: await loadOrderView(m, id) };
+    });
+    if (expired) throw new DomainError('order_expired', 'This order has expired and was cancelled.', 409);
+    return view!;
   }
 }
