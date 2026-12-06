@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { requireKey, type StoredResponse } from '../idempotency/idempotency.service.js';
 import { OrderRequest } from './dto.js';
 import type { OrderView } from './order.view.js';
+import { RefundsService } from '../refunds/refunds.service.js';
 import { OrdersService } from './orders.service.js';
 import type { QuoteView } from './quote.view.js';
 
@@ -21,7 +22,10 @@ export function reply<T>(res: Response, result: StoredResponse<T>): T {
 
 @Controller('orders')
 export class OrdersController {
-  constructor(private readonly orders: OrdersService) {}
+  constructor(
+    private readonly orders: OrdersService,
+    private readonly refunds: RefundsService,
+  ) {}
 
   /** The review step: prices, VAT, discount and stock for a basket, nothing saved. */
   @Post('quote')
@@ -54,5 +58,12 @@ export class OrdersController {
   @HttpCode(200)
   cancel(@Param('id', new ParseUUIDPipe()) id: string): Promise<OrderView> {
     return this.orders.cancel(id);
+  }
+
+  /** Asks for a full refund; the worker carries it out. Answers at once with `refund_pending`. */
+  @Post(':id/refund')
+  @HttpCode(202)
+  refund(@Param('id', new ParseUUIDPipe()) id: string): Promise<OrderView> {
+    return this.refunds.request(id);
   }
 }

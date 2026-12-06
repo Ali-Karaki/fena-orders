@@ -12,11 +12,14 @@ import { PaymentsController } from './payments/payments.controller.js';
 import { PaymentsService } from './payments/payments.service.js';
 import { ProductsController } from './products/products.controller.js';
 import { ProductsService } from './products/products.service.js';
+import { RefundsService } from './refunds/refunds.service.js';
+import { SimulationController } from './simulation/simulation.controller.js';
+import { SimulationService } from './simulation/simulation.service.js';
 
 /** The HTTP process. Holds no state in memory, so any number of instances can run. */
 @Module({
   imports: [AppConfigModule, DatabaseModule, TerminusModule],
-  controllers: [HealthController, ProductsController, CustomersController, OrdersController, PaymentsController],
-  providers: [ProductsService, CustomersService, OrdersService, IdempotencyService, PaymentsService],
+  controllers: [HealthController, ProductsController, CustomersController, OrdersController, PaymentsController, SimulationController],
+  providers: [ProductsService, CustomersService, OrdersService, IdempotencyService, PaymentsService, RefundsService, SimulationService],
 })
 export class ApiModule {}
