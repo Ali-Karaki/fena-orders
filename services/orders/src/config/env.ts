@@ -13,10 +13,15 @@ export class Env {
 
   @IsString()
   DATABASE_URL: string = 'postgres://orders:orders@localhost:15432/orders';
+
+  /** How long an unpaid order holds its stock before it expires (plan H2; the brief says 10 minutes). */
+  @IsInt()
+  @Min(1)
+  ORDER_EXPIRY_SECONDS: number = 600;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
-  const env = plainToInstance(Env, raw, { enableImplicitConversion: true, excludeExtraneousValues: false });
+  const env = plainToInstance(Env, raw, { enableImplicitConversion: true });
   const errors = validateSync(env, { skipMissingProperties: false });
   if (errors.length > 0) {
     const details = errors.flatMap((e) => Object.values(e.constraints ?? {})).join('; ');

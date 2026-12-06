@@ -5,6 +5,7 @@ import { CustomersController } from './customers/customers.controller.js';
 import { CustomersService } from './customers/customers.service.js';
 import { DatabaseModule } from './db/database.module.js';
 import { HealthController } from './health/health.controller.js';
+import { IdempotencyService } from './idempotency/idempotency.service.js';
 import { OrdersController } from './orders/orders.controller.js';
 import { OrdersService } from './orders/orders.service.js';
 import { ProductsController } from './products/products.controller.js';
@@ -14,6 +15,6 @@ import { ProductsService } from './products/products.service.js';
 @Module({
   imports: [AppConfigModule, DatabaseModule, TerminusModule],
   controllers: [HealthController, ProductsController, CustomersController, OrdersController],
-  providers: [ProductsService, CustomersService, OrdersService],
+  providers: [ProductsService, CustomersService, OrdersService, IdempotencyService],
 })
 export class ApiModule {}

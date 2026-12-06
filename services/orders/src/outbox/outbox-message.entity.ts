@@ -20,7 +20,7 @@ export class OutboxMessage {
   name: string;
 
   @Column('jsonb')
-  payload: Record<string, unknown>;
+  payload: object;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
