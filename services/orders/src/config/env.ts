@@ -23,6 +23,14 @@ export class Env {
   @IsInt()
   @Min(100)
   EXPIRY_SWEEP_INTERVAL_MS: number = 5000;
+
+  @IsString()
+  REDIS_URL: string = 'redis://localhost:16379';
+
+  /** How often each worker moves new outbox rows to the queue. */
+  @IsInt()
+  @Min(50)
+  OUTBOX_RELAY_INTERVAL_MS: number = 500;
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
