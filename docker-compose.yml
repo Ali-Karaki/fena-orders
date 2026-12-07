@@ -1,6 +1,30 @@
-# Local infrastructure: one Postgres and one Redis.
-# Host ports are not the defaults, so this runs beside other projects; override them in .env.
+# Local infrastructure: one Postgres and one Redis, always.
+# `--profile scale` adds the app as containers: several Orders APIs and workers on the same
+# Postgres and Redis, so races between instances happen for real. 3 APIs and 2 workers are only
+# an example. Host ports are not the defaults, so this runs beside other projects.
 name: fena-orders
+
+x-orders: &orders
+  build: { context: ., dockerfile: services/orders/Dockerfile }
+  image: fena-orders/orders
+  profiles: [scale]
+  environment: &orders-env
+    DATABASE_URL: postgres://orders:orders@postgres:5432/orders
+    REDIS_URL: redis://redis:6379
+    API_PORT: "4100"
+    ORDER_EXPIRY_SECONDS: ${ORDER_EXPIRY_SECONDS:-600}
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+x-api: &api
+  <<: *orders
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://localhost:4100/health"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
 
 services:
   postgres:
@@ -32,6 +56,50 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # One-off: brings the schema up to date before any API or worker starts.
+  migrate:
+    <<: *orders
+    command: ["node", "dist/scripts/migrate.js"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api-1:
+    <<: *api
+    ports: ["127.0.0.1:4101:4100"]
+  api-2:
+    <<: *api
+    ports: ["127.0.0.1:4102:4100"]
+  api-3:
+    <<: *api
+    ports: ["127.0.0.1:4103:4100"]
+
+  worker:
+    <<: *orders
+    command: ["node", "--enable-source-maps", "dist/main.worker.js"]
+    deploy:
+      replicas: 2
+
+  notifications-stub:
+    build: { context: ., dockerfile: services/notifications-stub/Dockerfile }
+    image: fena-orders/notifications-stub
+    profiles: [scale]
+    environment:
+      REDIS_URL: redis://redis:6379
+    ports: ["127.0.0.1:4201:4200"]
+    depends_on:
+      redis: { condition: service_healthy }
+    restart: unless-stopped
+
+  web:
+    build: { context: ., dockerfile: web/Dockerfile }
+    image: fena-orders/web
+    profiles: [scale]
+    ports: ["127.0.0.1:5180:80"]
+    depends_on:
+      api-1: { condition: service_healthy }
+      notifications-stub: { condition: service_started }
 
 volumes:
   postgres-data:

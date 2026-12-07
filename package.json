@@ -18,7 +18,11 @@
     "build": "npm run build --workspaces",
     "db:migrate": "npm run db:migrate -w @fena/orders",
     "db:seed": "npm run db:seed -w @fena/orders",
-    "db:setup": "npm run build && npm run db:migrate && npm run db:seed"
+    "db:setup": "npm run build && npm run db:migrate && npm run db:seed",
+    "scale:up": "docker compose --profile scale up -d --build --wait",
+    "scale:seed": "docker compose --profile scale run --rm migrate node dist/scripts/seed.js",
+    "scale:race": "node scripts/race-demo.mjs",
+    "scale:down": "docker compose --profile scale down"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
