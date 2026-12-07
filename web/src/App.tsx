@@ -6,6 +6,7 @@ import { BasketPage } from './pages/BasketPage';
 import { CataloguePage } from './pages/CataloguePage';
 import { OrderPage } from './pages/OrderPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { SimulationPage } from './pages/SimulationPage';
 import { useShop } from './shop';
 
 function CurrencyPicker() {
@@ -38,6 +39,7 @@ export function App() {
               Basket{basketCount > 0 && <span className="count">{basketCount}</span>}
             </NavLink>
             <NavLink to="/orders">Orders</NavLink>
+            <NavLink to="/simulation">Simulation</NavLink>
           </nav>
           <div className="topbar-right">
             <CurrencyPicker />
@@ -59,6 +61,7 @@ export function App() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrderPage />} />
+          <Route path="/simulation" element={<SimulationPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

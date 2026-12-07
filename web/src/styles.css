@@ -180,3 +180,13 @@ table.lines th.num, table.lines td.num { text-align: right; }
   .order-row { grid-template-columns: 1fr auto; }
   .order-row .badges { grid-column: 1 / -1; grid-row: 2; }
 }
+.narrow-wide { max-width: 820px; display: grid; gap: 1rem; }
+.narrow-wide > h1, .narrow-wide > p { margin: 0; }
+.switch { display: flex; gap: 0.6rem; align-items: center; font-weight: 600; cursor: pointer; }
+.switch input { width: 1.2rem; height: 1.2rem; min-height: 0; accent-color: var(--bad); }
+.emails { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; }
+.emails summary { cursor: pointer; }
+.emails pre {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem;
+  white-space: pre-wrap; font-family: 'Cascadia Mono', Consolas, monospace; font-size: 0.85rem; margin: 0.5rem 0 0;
+}
