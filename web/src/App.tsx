@@ -1,6 +1,8 @@
 import { NavLink, Route, Routes } from 'react-router';
 import type { Currency } from './api';
 import { Alert } from './components/ui';
+import { AccountPage } from './pages/AccountPage';
+import { BasketPage } from './pages/BasketPage';
 import { CataloguePage } from './pages/CataloguePage';
 import { useShop } from './shop';
 
@@ -18,7 +20,7 @@ function CurrencyPicker() {
 }
 
 export function App() {
-  const { notice, setNotice, basketCount } = useShop();
+  const { notice, setNotice, basketCount, customer } = useShop();
   return (
     <>
       <header className="topbar">
@@ -36,6 +38,9 @@ export function App() {
           </nav>
           <div className="topbar-right">
             <CurrencyPicker />
+            <NavLink to="/account" className="who">
+              {customer ? customer.name : 'Sign in'}
+            </NavLink>
           </div>
         </div>
       </header>
@@ -47,6 +52,8 @@ export function App() {
         )}
         <Routes>
           <Route path="/" element={<CataloguePage />} />
+          <Route path="/basket" element={<BasketPage />} />
+          <Route path="/account" element={<AccountPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>
