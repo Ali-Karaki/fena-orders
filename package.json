@@ -7,7 +7,8 @@
   },
   "workspaces": [
     "services/*",
-    "web"
+    "web",
+    "e2e"
   ],
   "scripts": {
     "infra:up": "docker compose up -d --wait",
