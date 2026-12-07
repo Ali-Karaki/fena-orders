@@ -4,6 +4,8 @@ import { Alert } from './components/ui';
 import { AccountPage } from './pages/AccountPage';
 import { BasketPage } from './pages/BasketPage';
 import { CataloguePage } from './pages/CataloguePage';
+import { OrderPage } from './pages/OrderPage';
+import { OrdersPage } from './pages/OrdersPage';
 import { useShop } from './shop';
 
 function CurrencyPicker() {
@@ -35,6 +37,7 @@ export function App() {
             <NavLink to="/basket">
               Basket{basketCount > 0 && <span className="count">{basketCount}</span>}
             </NavLink>
+            <NavLink to="/orders">Orders</NavLink>
           </nav>
           <div className="topbar-right">
             <CurrencyPicker />
@@ -54,6 +57,8 @@ export function App() {
           <Route path="/" element={<CataloguePage />} />
           <Route path="/basket" element={<BasketPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:id" element={<OrderPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

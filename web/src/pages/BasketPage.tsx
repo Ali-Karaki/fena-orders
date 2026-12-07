@@ -1,67 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { api, ApiError, type BasketLine, type Product, type Quote } from '../api';
+import { api, ApiError, type BasketLine, type Product } from '../api';
 import { EmailForm } from '../components/EmailForm';
+import { PriceTable } from '../components/PriceTable';
 import { Alert, QuantityStepper, Spinner } from '../components/ui';
 import { categoryLabel, money } from '../format';
 import { useShop } from '../shop';
 import { maxOrderable } from './CataloguePage';
-
-function Summary({ quote }: { quote: Quote }) {
-  const m = (minor: number) => money(minor, quote.currency);
-  return (
-    <div className="card summary">
-      <h2>Review</h2>
-      <table className="lines">
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th className="num">Qty</th>
-            <th className="num">Price</th>
-            <th className="num">Discount</th>
-            <th className="num">VAT</th>
-            <th className="num">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {quote.lines.map((l) => (
-            <tr key={l.productId}>
-              <td>
-                {l.productName}
-                {l.backorderedQuantity > 0 && (
-                  <div className="small warn-text">{l.backorderedQuantity} on backorder, shipped when made</div>
-                )}
-              </td>
-              <td className="num">{l.quantity}</td>
-              <td className="num">{m(l.netMinor)}</td>
-              <td className="num">{l.discountMinor ? `−${m(l.discountMinor)}` : '–'}</td>
-              <td className="num">{m(l.vatMinor)}</td>
-              <td className="num">{m(l.totalMinor)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <dl className="totals">
-        <dt>Subtotal (ex VAT)</dt>
-        <dd>{m(quote.netMinor)}</dd>
-        {quote.coupon && (
-          <>
-            <dt>
-              Discount <code>{quote.coupon.code}</code> {quote.coupon.discountPercentage}%
-              {quote.coupon.category && ` on ${quote.coupon.category}`}
-            </dt>
-            <dd>−{m(quote.discountMinor)}</dd>
-          </>
-        )}
-        <dt>VAT {quote.vatRatePercent}% ({quote.deliveryCountry === 'GB' ? 'UK' : 'Ireland'})</dt>
-        <dd>{m(quote.vatMinor)}</dd>
-        <dt className="grand">Total</dt>
-        <dd className="grand">{m(quote.totalMinor)}</dd>
-      </dl>
-    </div>
-  );
-}
 
 function BasketLines({ products }: { products: Map<string, Product> }) {
   const { basket, setQuantity, remove } = useShop();
@@ -173,7 +119,12 @@ export function BasketPage() {
             <>
               {quote.error && <Alert kind="error">{quote.error.message}</Alert>}
               {quote.isPending && <Spinner label="Working out your total" />}
-              {quote.data && <Summary quote={quote.data} />}
+              {quote.data && (
+                <div className="card">
+                  <h2 className="flush">Review</h2>
+                  <PriceTable quote={quote.data} />
+                </div>
+              )}
               {place.error && <Alert kind="error">{place.error.message}</Alert>}
               <button
                 className="primary block"

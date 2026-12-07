@@ -163,3 +163,20 @@ table.lines td { border-bottom: 1px solid var(--line); padding: 0.5rem 0.3rem; v
 }
 button.link.danger-link { color: var(--bad); }
 table.lines th.num, table.lines td.num { text-align: right; }
+.flush { margin-top: 0; }
+.stack { display: grid; gap: 1rem; }
+.badges { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.order-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+.order-row {
+  display: grid; grid-template-columns: 1fr auto auto; gap: 1rem; align-items: center;
+  text-decoration: none; color: inherit;
+}
+.order-row:hover { border-color: #c5c9d0; }
+.order-row > div:first-child { display: flex; flex-direction: column; }
+.order-total { min-width: 6rem; text-align: right; }
+.timeline { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.4rem; }
+@media (max-width: 560px) {
+  .order-row { grid-template-columns: 1fr auto; }
+  .order-row .badges { grid-column: 1 / -1; grid-row: 2; }
+}
