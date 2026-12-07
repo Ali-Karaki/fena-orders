@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Postgres and Redis on the same host ports as docker-compose.yml, so the test defaults work.
+env:
+  DATABASE_URL: postgres://orders:orders@localhost:15432/orders
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: orders, POSTGRES_PASSWORD: orders, POSTGRES_DB: orders }
+        ports: ["15432:5432"]
+        options: --health-cmd "pg_isready -U orders" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:7.4-alpine
+        ports: ["16379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck -w @fena/orders
+      - name: Orders tests (unit, integration, races)
+        run: npm test -w @fena/orders
+      - name: Notifications stub tests
+        run: npm test -w @fena/notifications-stub
+
+  e2e:
+    needs: test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_USER: orders, POSTGRES_PASSWORD: orders, POSTGRES_DB: orders }
+        ports: ["15432:5432"]
+        options: --health-cmd "pg_isready -U orders" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:7.4-alpine
+        ports: ["16379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run db:setup
+      - name: Customer journey, desktop and phone
+        run: npm test -w @fena/e2e
+      - uses: actions/upload-artifact@v5
+        if: failure()
+        with: { name: playwright-traces, path: e2e/test-results }
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the scale-profile images
+        run: docker compose --profile scale build
