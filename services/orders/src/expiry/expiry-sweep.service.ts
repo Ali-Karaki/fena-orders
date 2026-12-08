@@ -37,7 +37,7 @@ export class ExpirySweepService implements OnApplicationBootstrap, OnApplication
   /** Expires up to `limit` due orders; returns how many this call expired. */
   async sweepOnce(limit = 100): Promise<number> {
     const due: { id: string }[] = await this.db.query(
-      `SELECT id FROM orders WHERE status = 'pending_payment' AND expires_at <= now()
+      `SELECT id FROM orders WHERE status = 'pending_payment' AND expires_at <= clock_timestamp()
        ORDER BY expires_at LIMIT $1`,
       [limit],
     );

@@ -7,7 +7,7 @@ import { PaymentAttempt } from './payment-attempt.entity.js';
 
 /** Database time, so every instance agrees on "now" whatever its own clock says. */
 export async function dbNow(manager: EntityManager): Promise<Date> {
-  const [row]: { now: Date }[] = await manager.query('SELECT now() AS now');
+  const [row]: { now: Date }[] = await manager.query('SELECT clock_timestamp() AS now');
   return row.now;
 }
 

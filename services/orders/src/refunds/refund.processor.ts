@@ -43,7 +43,7 @@ export class RefundProcessor extends WorkerHost {
       const order = await lockOrder(m, orderId);
       if (order.paymentStatus !== 'refund_pending') return 'not_pending';
       await m.query(
-        `UPDATE orders SET status = 'refunded', payment_status = 'refunded', refunded_at = now(), updated_at = now()
+        `UPDATE orders SET status = 'refunded', payment_status = 'refunded', refunded_at = clock_timestamp(), updated_at = clock_timestamp()
          WHERE id = $1`,
         [orderId],
       );
@@ -58,7 +58,7 @@ export class RefundProcessor extends WorkerHost {
     await this.db.transaction(async (m) => {
       const order = await lockOrder(m, orderId);
       if (order.paymentStatus !== 'refund_pending') return;
-      await m.query(`UPDATE orders SET payment_status = 'refund_failed', updated_at = now() WHERE id = $1`, [orderId]);
+      await m.query(`UPDATE orders SET payment_status = 'refund_failed', updated_at = clock_timestamp() WHERE id = $1`, [orderId]);
       this.logger.warn(`Refund for order #${order.number} failed after all retries`);
     });
   }

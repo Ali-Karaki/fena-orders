@@ -39,12 +39,12 @@ export class RefundRecoveryService implements OnApplicationBootstrap, OnApplicat
     return this.db.transaction(async (m) => {
       const stale: { id: string }[] = await m.query(
         `SELECT id FROM orders
-         WHERE payment_status = 'refund_pending' AND updated_at < now() - make_interval(secs => $1)
+         WHERE payment_status = 'refund_pending' AND updated_at < clock_timestamp() - make_interval(secs => $1)
          ORDER BY updated_at LIMIT 100 FOR UPDATE SKIP LOCKED`,
         [this.staleSeconds],
       );
       for (const { id } of stale) {
-        await m.query('UPDATE orders SET updated_at = now() WHERE id = $1', [id]);
+        await m.query('UPDATE orders SET updated_at = clock_timestamp() WHERE id = $1', [id]);
         await addToOutbox(m, 'job', 'ProcessRefund', { orderId: id });
       }
       if (stale.length > 0) this.logger.warn(`Re-queued ${stale.length} stale refund(s)`);

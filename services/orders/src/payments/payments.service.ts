@@ -8,7 +8,7 @@ import { MAX_FAILED_PAYMENTS } from '../domain/policy.js';
 import type { PaymentOutcome } from '../domain/types.js';
 import { IdempotencyService, type StoredResponse } from '../idempotency/idempotency.service.js';
 import { eventPayload, loadOrderView } from '../orders/order-loading.js';
-import { cancelUnpaid, expireIfDue, lockCustomer, lockOrder } from '../orders/order-transitions.js';
+import { cancelUnpaid, dbClock, expireIfDue, lockCustomer, lockOrder } from '../orders/order-transitions.js';
 import type { Order } from '../orders/order.entity.js';
 import type { OrderView } from '../orders/order.view.js';
 import { PaymentAttempt } from '../orders/payment-attempt.entity.js';
@@ -33,9 +33,12 @@ export class PaymentsService {
   pay(orderId: string, outcome: PaymentOutcome, key: string): Promise<StoredResponse<PaymentResponse>> {
     return this.idempotency.run<PaymentResponse>(`pay:${orderId}`, key, { outcome }, async (m) => {
       const order = await lockOrder(m, orderId);
+      // One reading of the clock, after the lock: the deadline is checked against it and a
+      // successful payment is recorded at it.
+      const at = await dbClock(m);
 
       // Refused once the window has passed, even if the sweep has not run yet (plan G2).
-      if (await expireIfDue(m, order)) {
+      if (await expireIfDue(m, order, at)) {
         return {
           status: 409,
           body: refusal('order_expired', 'This order expired before it was paid.', await loadOrderView(m, orderId)),
@@ -44,11 +47,11 @@ export class PaymentsService {
       if (order.status !== 'pending_payment') {
         throw new DomainError('order_not_payable', `Order #${order.number} is ${order.status} and cannot be paid.`, 409);
       }
-      return outcome === 'succeeded' ? this.succeed(m, order) : this.fail(m, order);
+      return outcome === 'succeeded' ? this.succeed(m, order, at) : this.fail(m, order);
     });
   }
 
-  private async succeed(m: EntityManager, order: Order): Promise<{ status: number; body: PaymentResponse }> {
+  private async succeed(m: EntityManager, order: Order, at: Date): Promise<{ status: number; body: PaymentResponse }> {
     const customer = await lockCustomer(m, order.customerId);
 
     if (order.couponId) {
@@ -75,17 +78,17 @@ export class PaymentsService {
           ),
         };
       }
-      await m.query('UPDATE customer_coupons SET used_by_order_id = $2, used_at = now() WHERE id = $1', [
+      await m.query('UPDATE customer_coupons SET used_by_order_id = $2, used_at = $3 WHERE id = $1', [
         coupon.id,
         order.id,
+        at,
       ]);
     }
 
-    await m.insert(PaymentAttempt, { id: randomUUID(), orderId: order.id, outcome: 'succeeded' });
+    await m.insert(PaymentAttempt, { id: randomUUID(), orderId: order.id, outcome: 'succeeded', createdAt: at });
     await m.query(
-      `UPDATE orders SET status = 'confirmed', payment_status = 'paid', paid_at = now(), updated_at = now()
-       WHERE id = $1`,
-      [order.id],
+      `UPDATE orders SET status = 'confirmed', payment_status = 'paid', paid_at = $2, updated_at = $2 WHERE id = $1`,
+      [order.id, at],
     );
     await m.increment(Customer, { id: customer.id }, 'completedOrdersCount', 1);
     const view = await loadOrderView(m, order.id);
@@ -96,7 +99,7 @@ export class PaymentsService {
   private async fail(m: EntityManager, order: Order): Promise<{ status: number; body: PaymentResponse }> {
     await m.insert(PaymentAttempt, { id: randomUUID(), orderId: order.id, outcome: 'failed' });
     const failed = order.failedPaymentCount + 1;
-    await m.query('UPDATE orders SET failed_payment_count = $2, updated_at = now() WHERE id = $1', [order.id, failed]);
+    await m.query('UPDATE orders SET failed_payment_count = $2, updated_at = clock_timestamp() WHERE id = $1', [order.id, failed]);
     if (failed >= MAX_FAILED_PAYMENTS) {
       // The 3rd failure cancels the order and releases its stock (plan A2).
       await cancelUnpaid(m, { ...order, failedPaymentCount: failed }, 'payment_failed', 'failed');

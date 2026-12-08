@@ -28,7 +28,7 @@ export class RefundsService {
       }
       if (order.paymentStatus === 'paid') {
         const [{ open }]: { open: boolean }[] = await m.query(
-          `SELECT now() <= $1::timestamptz + make_interval(days => $2) AS open`,
+          `SELECT clock_timestamp() <= $1::timestamptz + make_interval(days => $2) AS open`,
           [order.paidAt, REFUND_WINDOW_DAYS],
         );
         if (!open) {
@@ -41,7 +41,7 @@ export class RefundsService {
       }
       // paid within the window, or refund_failed (which may be asked for again at any time).
       await m.query(
-        `UPDATE orders SET payment_status = 'refund_pending', refund_requested_at = now(), updated_at = now()
+        `UPDATE orders SET payment_status = 'refund_pending', refund_requested_at = clock_timestamp(), updated_at = clock_timestamp()
          WHERE id = $1`,
         [order.id],
       );

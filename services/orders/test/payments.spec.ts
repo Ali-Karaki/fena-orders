@@ -93,6 +93,27 @@ describe('paying', () => {
   });
 });
 
+describe('the payment deadline', () => {
+  it('refuses a payment that started before the deadline but waited for the order lock past it', async () => {
+    const order = await placeOrder(t, { email: 'oliver@example.com', lines: [line('Gift Card')] });
+    await t.db.query(`UPDATE orders SET expires_at = clock_timestamp() + interval '1 second' WHERE id = $1`, [order.id]);
+
+    // Another transaction holds the order row (as a slow cancel would) until past the deadline.
+    const holder = t.db.createQueryRunner();
+    await holder.connect();
+    await holder.startTransaction();
+    await holder.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order.id]);
+    const paying = pay(t, order.id, 'succeeded').then((r) => r); // .then() sends it now
+    await new Promise((r) => setTimeout(r, 2000));
+    await holder.rollbackTransaction();
+    await holder.release();
+
+    const res = await paying;
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe('order_expired');
+  });
+});
+
 describe('a coupon on two unpaid orders (plan E7)', () => {
   it('lets the first payment use it and cancels the second order without counting it as abandoned', async () => {
     const before = await customerRow('amelia@example.com');

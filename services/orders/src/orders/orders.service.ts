@@ -13,7 +13,7 @@ import type { OrderRequest } from './dto.js';
 import { draftOrder } from './order-draft.js';
 import { eventPayload, loadOrderView } from './order-loading.js';
 import { OrderLine } from './order-line.entity.js';
-import { cancelUnpaid, expireIfDue, lockOrder } from './order-transitions.js';
+import { cancelUnpaid, dbClock, expireIfDue, lockOrder } from './order-transitions.js';
 import { Order } from './order.entity.js';
 import type { OrderView } from './order.view.js';
 import { toQuoteView, type QuoteView } from './quote.view.js';
@@ -50,11 +50,9 @@ export class OrdersService {
       }
 
       const id = randomUUID();
-      const seconds = this.config.get('ORDER_EXPIRY_SECONDS', { infer: true });
-      const [{ expires_at: expiresAt }]: { expires_at: Date }[] = await m.query(
-        'SELECT now() + make_interval(secs => $1) AS expires_at',
-        [seconds],
-      );
+      // One clock reading for both times, so the window is exactly ORDER_EXPIRY_SECONDS long.
+      const createdAt = await dbClock(m);
+      const expiresAt = new Date(createdAt.getTime() + this.config.get('ORDER_EXPIRY_SECONDS', { infer: true }) * 1000);
       await m.insert(Order, {
         id,
         customerId: customer.id,
@@ -71,6 +69,7 @@ export class OrdersService {
         paymentStatus: 'pending',
         cancelReason: null,
         failedPaymentCount: 0,
+        createdAt,
         expiresAt,
       });
       await m.insert(
