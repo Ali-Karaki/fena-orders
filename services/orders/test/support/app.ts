@@ -21,5 +21,5 @@ export async function startApi(): Promise<TestApp> {
   const app = configureApp(moduleRef.createNestApplication({ logger: ['error', 'warn'] }));
   await app.init();
   const db = app.get<DataSource>(getDataSourceToken());
-  return { app, db, reset: () => resetAndSeed(db), close: () => app.close() };
+  return { app, db, reset: () => resetAndSeed(db, { restartNumbers: true }), close: () => app.close() };
 }
