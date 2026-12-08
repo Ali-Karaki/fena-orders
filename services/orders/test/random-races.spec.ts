@@ -3,16 +3,19 @@ import type { Job } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomInt, seededRandom } from '../src/domain/random.js';
 import { ExpirySweepService } from '../src/expiry/expiry-sweep.service.js';
+import { OutboxRelayService } from '../src/outbox/outbox-relay.service.js';
 import { RefundProcessor, type ProcessRefundJob } from '../src/refunds/refund.processor.js';
 import { CUSTOMERS, PRODUCTS } from '../src/scripts/seed-data.js';
 import { startApi, type TestApp } from './support/app.js';
-import { api, cancel, makeDue, pay } from './support/orders.js';
+import { api, cancel } from './support/orders.js';
 import { startWorker, type TestWorker } from './support/worker.js';
 
 /**
  * A randomised search for races (plan J3). Each seed builds a random mix of every action
- * (place, pay ok / fail, cancel, expire, refund, process refund), fires it in concurrent
- * batches, then checks the rules that must hold whatever the interleaving. Seeds are fixed,
+ * (place, pay ok / fail, cancel, expire, refund, process refund), plus retries of earlier
+ * requests with the same Idempotency-Key, deadlines that fall mid-batch, and outbox relays
+ * running alongside; fires it in concurrent batches, then checks the rules that must hold
+ * whatever the interleaving. Seeds are fixed,
  * so a failure is reproducible: the message names the seed.
  */
 
@@ -36,8 +39,27 @@ afterAll(async () => {
 
 type Op = () => Promise<number | null>;
 
+interface Sent {
+  path: string;
+  key: string;
+  body: object;
+  first: Promise<{ status: number; id?: string }>;
+}
+
 async function runSeed(seed: number): Promise<void> {
   await t.reset();
+  await w.clearQueues();
+  const sent: Sent[] = [];
+  const replayMismatches: string[] = [];
+  const send = (path: string, key: string, body: object) => {
+    const first = api(t)
+      .post(path)
+      .set('Idempotency-Key', key)
+      .send(body)
+      .then((r) => ({ status: r.status, id: r.body.id as string | undefined }));
+    sent.push({ path, key, body, first });
+    return first;
+  };
   const random = seededRandom(seed);
   const pick = <T>(xs: readonly T[]): T => xs[randomInt(random, 0, xs.length - 1)];
   const orderIds: string[] = [];
@@ -52,12 +74,20 @@ async function runSeed(seed: number): Promise<void> {
       .map((p) => ({ productId: p.id, quantity: randomInt(random, 1, 3) }));
     if (lines.length === 0) return null;
     const couponCode = random() < 0.5 && customer.coupons.length ? pick(customer.coupons).code : undefined;
-    const res = await api(t)
-      .post('/orders')
-      .set('Idempotency-Key', `${seed}-${randomInt(random, 0, 1e9)}`)
-      .send({ email: customer.email, lines, couponCode });
-    if (res.status === 201) orderIds.push(res.body.id);
+    const res = await send('/orders', `${seed}-${randomInt(random, 0, 1e9)}`, { email: customer.email, lines, couponCode });
+    if (res.status === 201) orderIds.push(res.id!);
     return res.status;
+  };
+  // A retry with the same key and body, possibly while the first is still running: same answer.
+  const replay: Op = async () => {
+    if (sent.length === 0) return null;
+    const s = pick(sent);
+    const again = await api(t).post(s.path).set('Idempotency-Key', s.key).send(s.body);
+    const first = await s.first;
+    if (first.status < 300 && (again.status !== first.status || again.body.id !== first.id)) {
+      replayMismatches.push(`${s.path} ${s.key}: first ${first.status} ${first.id}, retry ${again.status} ${again.body.id}`);
+    }
+    return again.status;
   };
   const onOrder = (fn: (id: string) => Promise<number | null>): Op => async () =>
     orderIds.length ? fn(pick(orderIds)) : null;
@@ -69,10 +99,18 @@ async function runSeed(seed: number): Promise<void> {
 
   const ops: [number, Op][] = [
     [5, place],
-    [3, onOrder(async (id) => (await pay(t, id, 'succeeded')).status)],
-    [2, onOrder(async (id) => (await pay(t, id, 'failed')).status)],
+    [3, onOrder(async (id) => (await send(`/orders/${id}/payments`, `${seed}-${randomInt(random, 0, 1e9)}`, { outcome: 'succeeded' })).status)],
+    [2, onOrder(async (id) => (await send(`/orders/${id}/payments`, `${seed}-${randomInt(random, 0, 1e9)}`, { outcome: 'failed' })).status)],
+    [2, replay],
+    // A deadline a few milliseconds away, so payments and the sweep meet it mid-batch.
+    [1, onOrder(async (id) => (await t.db.query(`UPDATE orders SET expires_at = clock_timestamp() + interval '20 milliseconds' WHERE id = $1 AND status = 'pending_payment'`, [id]), 200))],
+    [1, async () => (await w.get(OutboxRelayService).drain(), 200)],
     [2, onOrder(async (id) => (await cancel(t, id)).status)],
-    [1, onOrder(async (id) => (await makeDue(t, id), sweep.sweepOnce().then(() => 200)))],
+    // Move an unpaid order's deadline into the past (as 10 minutes going by would), then sweep.
+    [1, onOrder(async (id) => {
+      await t.db.query(`UPDATE orders SET expires_at = clock_timestamp() - interval '1 second' WHERE id = $1 AND status = 'pending_payment'`, [id]);
+      return sweep.sweepOnce().then(() => 200);
+    })],
     [2, onOrder(async (id) => (await api(t).post(`/orders/${id}/refund`).send()).status)],
     [2, onOrder((id) => runRefund(id, randomInt(random, 1, 5)))],
   ];
@@ -85,6 +123,8 @@ async function runSeed(seed: number): Promise<void> {
     statuses.push(...results.filter((s): s is number => s !== null));
   }
 
+  await w.get(OutboxRelayService).drain();
+  expect(replayMismatches, `seed ${seed}: idempotent retries`).toEqual([]);
   await checkInvariants(seed, statuses);
 }
 
@@ -141,6 +181,20 @@ async function checkInvariants(seed: number, statuses: number[]): Promise<void> 
       `${at}: events of order #${e.number}`,
     ).toEqual([1, e.want_paid, e.want_cancelled, e.want_refunded]);
   }
+
+  // No order was paid after its deadline, whatever lock it waited for.
+  const late = await t.db.query('SELECT number FROM orders WHERE paid_at >= expires_at');
+  expect(late, `${at}: paid after the deadline`).toEqual([]);
+
+  // Every outbox row became exactly one job in the right queue, and nothing else did.
+  const rows: { id: string; kind: string }[] = await t.db.query('SELECT id, kind FROM outbox');
+  expect(rows.filter((r) => r.kind === 'event').length, `${at}: unpublished rows`).toBe(
+    (await t.db.query('SELECT id FROM outbox WHERE kind = $1 AND published_at IS NOT NULL', ['event'])).length,
+  );
+  const jobIds = async (queue: string) =>
+    (await w.queue(queue).getJobs(['waiting', 'delayed', 'prioritized', 'active', 'completed', 'failed'])).map((j) => j.id).sort();
+  expect(await jobIds('notifications'), `${at}: event jobs`).toEqual(rows.filter((r) => r.kind === 'event').map((r) => r.id).sort());
+  expect(await jobIds('orders-jobs'), `${at}: internal jobs`).toEqual(rows.filter((r) => r.kind === 'job').map((r) => r.id).sort());
 
   // Failed attempts recorded match the counter, and the 3rd always cancelled the order.
   const attempts = await t.db.query(`
