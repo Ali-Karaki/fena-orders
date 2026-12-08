@@ -15,7 +15,7 @@
     "infra:down": "docker compose down",
     "infra:reset": "docker compose down -v && docker compose up -d --wait",
     "dev": "concurrently -k -n orders,stub,web -c blue,green,magenta \"npm run dev -w @fena/orders\" \"npm run dev -w @fena/notifications-stub\" \"npm run dev -w @fena/web\"",
-    "build": "npm run build --workspaces",
+    "build": "npm run build --workspaces --if-present",
     "db:migrate": "npm run db:migrate -w @fena/orders",
     "db:seed": "npm run db:seed -w @fena/orders",
     "db:setup": "npm run build && npm run db:migrate && npm run db:seed",
