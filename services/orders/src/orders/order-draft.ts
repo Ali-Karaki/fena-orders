@@ -2,6 +2,7 @@ import type { EntityManager } from 'typeorm';
 import { Coupon } from '../customers/coupon.entity.js';
 import type { Customer } from '../customers/customer.entity.js';
 import { DomainError } from '../domain/errors.js';
+import { MAX_MINOR } from '../domain/policy.js';
 import type { Country, Currency } from '../domain/types.js';
 import { priceOrder, type PricedLine, type PricedOrder } from '../pricing/pricing.js';
 import { VAT_RATE_BP } from '../pricing/vat.js';
@@ -106,6 +107,10 @@ export async function draftOrder(
     vatRateBp,
     coupon && { code: coupon.code, percentage: coupon.discountPercentage, category: coupon.category },
   );
+
+  if (priced.netMinor > MAX_MINOR || priced.totalMinor > MAX_MINOR) {
+    throw new DomainError('order_too_large', 'This order is too large to place in one go. Split it into smaller orders.');
+  }
 
   return {
     customer,

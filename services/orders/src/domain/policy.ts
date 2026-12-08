@@ -9,3 +9,6 @@ export const REFUND_WINDOW_DAYS = 14;
 export function refundDeadline(paidAt: Date): Date {
   return new Date(paidAt.getTime() + REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000);
 }
+
+/** Money columns are PostgreSQL `int`: an order whose amounts would not fit is refused. */
+export const MAX_MINOR = 2_147_483_647;

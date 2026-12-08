@@ -47,6 +47,16 @@ describe('POST /orders/quote', () => {
     expect(chair.inStock).toBe(2);
   });
 
+  it('refuses an order whose amounts would not fit the money columns, instead of failing', async () => {
+    await t.db.getRepository(Product).update({ id: product('Linen Sofa').id }, { priceGbpMinor: 30_000_000, inStock: 99 });
+    try {
+      const res = await quote({ email: 'oliver@example.com', lines: [line('Linen Sofa', 99)] }).expect(422);
+      expect(res.body.error.code).toBe('order_too_large');
+    } finally {
+      await t.reset();
+    }
+  });
+
   it.each([
     ['an unknown email', { email: 'nobody@example.com', lines: [line('Wool Throw')] }, 404, 'customer_not_found'],
     ['a sold-out product', { email: 'amelia@example.com', lines: [line('Marble Coffee Table')] }, 409, 'out_of_stock'],
