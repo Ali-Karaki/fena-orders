@@ -8,7 +8,7 @@ browser.
 **Read first:** [docs/orders-brief.pdf](docs/orders-brief.pdf): architecture (current and production),
 decisions and trade-offs, business assumptions, limitations, tests, production readiness and AI usage.
 
-**Demo video (3½ minutes):** [docs/demo.mp4](docs/demo.mp4): every feature in the running app, from
+**Demo video (3½ minutes):** [watch on Google Drive](https://drive.google.com/file/d/1JFBmSh1Q22USEviZHwBArMkKndwtPfhG/view): every feature in the running app, from
 ordering and paying to refunds, retries and expiry (recorded with a 90-second payment window).
 
 ![Current architecture](docs/architecture-current.png)
@@ -22,7 +22,7 @@ ordering and paying to refunds, retries and expiry (recorded with a 90-second pa
 | `web` | React + Vite + TanStack Query. Shop, basket and review, orders, order page with actions, Simulation page. |
 | `e2e` | Playwright customer journey on a desktop and a phone viewport. |
 | `scripts/race-demo.mjs` | Races across several API containers. |
-| `docs/` | The submission document, diagrams and demo video. |
+| `docs/` | The submission document and diagrams. |
 
 ## Run it
 
