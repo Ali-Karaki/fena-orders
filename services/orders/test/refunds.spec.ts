@@ -57,7 +57,9 @@ describe('asking for a refund', () => {
     expect(jobs[0]).toMatchObject({ kind: 'job', payload: { orderId: order.id } });
     // The relay sends Orders' own jobs to its own queue, not to the event consumers.
     await w.get(OutboxRelayService).drain();
-    expect((await w.queue('orders-jobs').getJobs(['waiting'])).map((j) => j.id)).toEqual([jobs[0].id]);
+    const queued = await w.queue('orders-jobs').getJobs(['waiting']);
+    expect(queued.map((j) => j.id)).toEqual([jobs[0].id]);
+    expect(queued[0].opts).toMatchObject({ attempts: 5, backoff: { type: 'exponential', delay: 1000 } });
   });
 
   it('refuses an unpaid order, a refund already in progress, and a refund after 14 days', async () => {

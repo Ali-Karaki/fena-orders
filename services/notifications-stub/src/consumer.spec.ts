@@ -77,6 +77,29 @@ describe('the notifications consumer', () => {
     expect(await sentCount()).toBe(1);
   });
 
+  it('waits longer before each retry (exponential backoff)', async () => {
+    await mailer.setFailing(true);
+    const starts: number[] = [];
+    const onActive = ({ jobId }: { jobId: string }) => jobId === 'e4' && starts.push(Date.now());
+    events.on('active', onActive);
+    const job = await queue.add('OrderPaid', paid('e4'), {
+      attempts: 4,
+      backoff: { type: 'exponential', delay: 200 },
+      removeOnFail: false,
+      jobId: 'e4',
+    });
+    await expect(job.waitUntilFinished(events, 10_000)).rejects.toThrow();
+    events.off('active', onActive);
+
+    // Delays of 200, 400 and 800 ms between the four attempts (BullMQ adds some scheduling slack).
+    const gaps = starts.slice(1).map((at, i) => at - starts[i]);
+    expect(gaps).toHaveLength(3);
+    [200, 400, 800].forEach((delay, i) => {
+      expect(gaps[i]).toBeGreaterThanOrEqual(delay - 20);
+      expect(gaps[i]).toBeLessThan(delay + 600);
+    });
+  });
+
   it('sends once when the same event is published twice', async () => {
     // Same job id while the first is kept: BullMQ ignores it. A new id with the same event: the mailer dedupes.
     const first = await queue.add('OrderPaid', paid('e3'), { ...options, jobId: 'e3' });

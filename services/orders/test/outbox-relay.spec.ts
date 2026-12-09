@@ -40,6 +40,8 @@ describe('outbox relay', () => {
     const paid = jobs.find((j) => j.name === 'OrderPaid')!;
     expect(paid.data).toMatchObject({ eventId: paid.id, name: 'OrderPaid', payload: { orderId: order.id } });
     expect(paid.data.payload.order).toMatchObject({ status: 'confirmed', lines: [{ productName: 'Gift Card' }] });
+    // The retry policy a consumer gets (brief: 8 tries, exponential from 1 s, failures kept as dead letters).
+    expect(paid.opts).toMatchObject({ attempts: 8, backoff: { type: 'exponential', delay: 1000 }, removeOnFail: false });
 
     expect(await relay.drain()).toBe(0);
   });
