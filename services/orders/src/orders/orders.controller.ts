@@ -6,7 +6,7 @@ import { OrderRequest } from './dto.js';
 import type { OrderView } from './order.view.js';
 import { RefundsService } from '../refunds/refunds.service.js';
 import { OrdersService } from './orders.service.js';
-import type { QuoteView } from './quote.view.js';
+import type { QuoteResponse } from './quote.view.js';
 
 class ListOrdersQuery {
   @IsEmail()
@@ -30,7 +30,7 @@ export class OrdersController {
   /** The review step: prices, VAT, discount and stock for a basket, nothing saved. */
   @Post('quote')
   @HttpCode(200)
-  quote(@Body() body: OrderRequest): Promise<QuoteView> {
+  quote(@Body() body: OrderRequest): Promise<QuoteResponse> {
     return this.orders.quote(body);
   }
 

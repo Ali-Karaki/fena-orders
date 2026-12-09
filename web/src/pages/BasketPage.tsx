@@ -5,7 +5,7 @@ import { api, ApiError, type BasketLine, type Product } from '../api';
 import { EmailForm } from '../components/EmailForm';
 import { PriceTable } from '../components/PriceTable';
 import { Alert, QuantityStepper, Spinner } from '../components/ui';
-import { categoryLabel, money } from '../format';
+import { categoryLabel, money, windowLabel } from '../format';
 import { useShop } from '../shop';
 import { maxOrderable } from './CataloguePage';
 
@@ -134,7 +134,8 @@ export function BasketPage() {
                 {place.isPending ? 'Placing order…' : `Place order${quote.data ? ` · ${money(quote.data.totalMinor, quote.data.currency)}` : ''}`}
               </button>
               <p className="muted small">
-                Ordering as {customer.email}. You will have 10 minutes to pay; the stock is held for you until then.
+                Ordering as {customer.email}.
+                {quote.data && ` You will have ${windowLabel(quote.data.paymentWindowSeconds)} to pay; the stock is held for you until then.`}
               </p>
             </>
           )}

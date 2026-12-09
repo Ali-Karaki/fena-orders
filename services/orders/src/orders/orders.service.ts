@@ -16,7 +16,7 @@ import { OrderLine } from './order-line.entity.js';
 import { cancelUnpaid, dbClock, expireIfDue, lockOrder } from './order-transitions.js';
 import { Order } from './order.entity.js';
 import type { OrderView } from './order.view.js';
-import { toQuoteView, type QuoteView } from './quote.view.js';
+import { toQuoteView, type QuoteResponse } from './quote.view.js';
 
 @Injectable()
 export class OrdersService {
@@ -27,10 +27,16 @@ export class OrdersService {
     private readonly config: ConfigService<Env, true>,
   ) {}
 
-  /** What the order would cost now, with every rule checked, without saving or reserving anything. */
-  async quote(request: OrderRequest): Promise<QuoteView> {
+  /**
+   * What the order would cost now, with every rule checked, without saving or reserving anything;
+   * plus how long the customer will have to pay once it is placed.
+   */
+  async quote(request: OrderRequest): Promise<QuoteResponse> {
     const customer = await this.customers.findByEmail(this.db.manager, request.email);
-    return toQuoteView(await draftOrder(this.db.manager, customer, request, false));
+    return {
+      ...toQuoteView(await draftOrder(this.db.manager, customer, request, false)),
+      paymentWindowSeconds: this.config.get('ORDER_EXPIRY_SECONDS', { infer: true }),
+    };
   }
 
   /**

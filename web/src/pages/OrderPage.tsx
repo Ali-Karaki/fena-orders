@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { api, ApiError, type Order } from '../api';
 import { PriceTable } from '../components/PriceTable';
 import { Alert, Badge, Spinner } from '../components/ui';
-import { CANCEL_REASON_LABEL, countdown, dateTime, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '../format';
+import { cancelReasonLabel, countdown, dateTime, ORDER_STATUS_LABEL, PAYMENT_STATUS_LABEL } from '../format';
 import { useNow } from '../hooks';
 import { useShop } from '../shop';
 import { isLive } from './OrdersPage';
@@ -14,7 +14,7 @@ function Timeline({ order }: { order: Order }) {
     [order.createdAt, 'Order placed'],
     ...order.paymentAttempts.map((a): [string, string] => [a.at, a.outcome === 'succeeded' ? 'Payment succeeded' : 'Payment failed']),
   ];
-  if (order.cancelledAt) events.push([order.cancelledAt, `Cancelled: ${CANCEL_REASON_LABEL[order.cancelReason!]}`]);
+  if (order.cancelledAt) events.push([order.cancelledAt, `Cancelled: ${cancelReasonLabel(order)}`]);
   if (order.refundRequestedAt) events.push([order.refundRequestedAt, 'Refund requested']);
   if (order.refundedAt) events.push([order.refundedAt, 'Refunded']);
   events.sort(([a], [b]) => a.localeCompare(b));
@@ -175,7 +175,7 @@ export function OrderPage() {
           {o.status === 'cancelled' && (
             <div className="card">
               <h2 className="flush">Cancelled</h2>
-              <p>{CANCEL_REASON_LABEL[o.cancelReason!]}.</p>
+              <p>{cancelReasonLabel(o)}.</p>
               <button
                 onClick={() => {
                   refillBasket(o.lines);

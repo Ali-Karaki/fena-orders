@@ -26,6 +26,11 @@ export interface QuoteView {
   totalMinor: number;
 }
 
+/** The quote endpoint's answer: the priced basket and the payment window an order would get. */
+export interface QuoteResponse extends QuoteView {
+  paymentWindowSeconds: number;
+}
+
 export function toQuoteView(d: Draft): QuoteView {
   return {
     currency: d.currency,

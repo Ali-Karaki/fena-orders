@@ -24,7 +24,7 @@ describe('POST /orders/quote', () => {
     }).expect(200);
 
     const tableDiscount = Math.floor((2 * table * 15 * 2 + 100) / 200);
-    expect(res.body).toMatchObject({ currency: 'GBP', deliveryCountry: 'GB', vatRatePercent: 20 });
+    expect(res.body).toMatchObject({ currency: 'GBP', deliveryCountry: 'GB', vatRatePercent: 20, paymentWindowSeconds: 600 });
     expect(res.body.coupon).toEqual({ code: 'SOFA15', discountPercentage: 15, category: 'furniture' });
     expect(res.body.lines.map((l: { discountMinor: number }) => l.discountMinor)).toEqual([tableDiscount, 0]);
     expect(res.body.netMinor).toBe(2 * table + candle);

@@ -1,4 +1,4 @@
-import type { Category, Currency, OrderStatus, PaymentStatus } from './api';
+import type { Category, Currency, Order, OrderStatus, PaymentStatus } from './api';
 
 export function money(minor: number, currency: Currency): string {
   return new Intl.NumberFormat(currency === 'GBP' ? 'en-GB' : 'en-IE', { style: 'currency', currency }).format(
@@ -29,12 +29,27 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
   refund_failed: 'Refund failed',
 };
 
-export const CANCEL_REASON_LABEL = {
-  expired: 'Not paid within 10 minutes',
-  customer: 'Cancelled by you',
-  payment_failed: 'Three payment attempts failed',
-  coupon_used: 'Its coupon was used on another order',
-} as const;
+/** A payment window in words: "10 minutes", "90 seconds". */
+export function windowLabel(seconds: number): string {
+  if (seconds >= 60 && seconds % 60 === 0) return seconds === 60 ? '1 minute' : `${seconds / 60} minutes`;
+  return `${seconds} seconds`;
+}
+
+/** Why an order was cancelled, with its own payment window for an expired one. */
+export function cancelReasonLabel(order: Pick<Order, 'cancelReason' | 'createdAt' | 'expiresAt'>): string {
+  switch (order.cancelReason) {
+    case 'expired':
+      return `Not paid within ${windowLabel(Math.round((Date.parse(order.expiresAt) - Date.parse(order.createdAt)) / 1000))}`;
+    case 'customer':
+      return 'Cancelled by you';
+    case 'payment_failed':
+      return 'Three payment attempts failed';
+    case 'coupon_used':
+      return 'Its coupon was used on another order';
+    default:
+      return 'Cancelled';
+  }
+}
 
 /** Tone of a status badge. */
 export function tone(status: OrderStatus | PaymentStatus): 'good' | 'warn' | 'bad' | 'neutral' {

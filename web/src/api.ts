@@ -75,6 +75,11 @@ export interface Quote extends Totals {
   lines: PricedLine[];
 }
 
+/** The quote endpoint also says how long an order placed now would have to be paid. */
+export interface QuoteResponse extends Quote {
+  paymentWindowSeconds: number;
+}
+
 export interface Order extends Quote {
   id: string;
   number: number;
@@ -157,7 +162,7 @@ export const api = {
   products: (currency: Currency) => call<Product[]>(`/api/products?currency=${currency}`),
   customer: (email: string) => call<Customer>(`/api/customers/lookup?email=${q(email)}`),
   quote: (email: string, lines: BasketLine[], couponCode: string | null) =>
-    call<Quote>('/api/orders/quote', json('POST', { email, lines, couponCode })),
+    call<QuoteResponse>('/api/orders/quote', json('POST', { email, lines, couponCode })),
   placeOrder: (email: string, lines: BasketLine[], couponCode: string | null, key: string) =>
     call<Order>('/api/orders', json('POST', { email, lines, couponCode }, { 'Idempotency-Key': key })),
   orders: (email: string) => call<Order[]>(`/api/orders?email=${q(email)}`),
