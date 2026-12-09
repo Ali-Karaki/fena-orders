@@ -28,7 +28,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run build
-      - run: npm run typecheck -w @fena/orders
+      - run: npm run typecheck
       - name: Orders tests (unit, integration, races)
         run: npm test -w @fena/orders
       - name: Notifications stub tests
