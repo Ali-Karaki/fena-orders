@@ -23,7 +23,7 @@
     "scale:up": "docker compose --profile scale up -d --build --wait",
     "scale:seed": "docker compose --profile scale run --rm migrate node dist/scripts/seed.js",
     "scale:race": "node scripts/race-demo.mjs",
-    "scale:down": "docker compose --profile scale down"
+    "scale:down": "docker compose --profile scale rm -sf migrate api-1 api-2 api-3 worker notifications-stub web"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

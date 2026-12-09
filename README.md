@@ -53,7 +53,7 @@ Things to try:
 npm run scale:up          # 3 APIs (:4101-4103), 2 workers, stub (:4201), web (http://localhost:5180)
 npm run scale:seed
 npm run scale:race        # 8 buyers for 2 chairs, one idempotency key on 3 instances, pay vs cancel
-npm run scale:down
+npm run scale:down        # removes those containers; PostgreSQL and Redis keep running
 ```
 
 The containers share the same PostgreSQL and Redis as `npm run dev`. 3 and 2 are only an example.
@@ -66,7 +66,8 @@ the demo data is untouched). CI runs all of them on every push.
 ```sh
 npm test -w @fena/orders                 # pricing, ordering, payments, expiry, relay, refunds, random races
 npm test -w @fena/notifications-stub
-npm test -w @fena/e2e                    # starts npm run dev if nothing is running
+npx playwright install chromium         # once, for the browser test
+npm test -w @fena/e2e                    # after db:setup; starts npm run dev if nothing is running
 ```
 
 `PW_CHANNEL=chrome` runs the browser test on an installed Chrome instead of Playwright's own browser;
