@@ -1,8 +1,7 @@
 import { existsSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { Worker } from 'bullmq';
 import { Redis } from 'ioredis';
-import type { EventJob } from './format.js';
+import { startConsumer } from './consumer.js';
 import { Mailer } from './mailer.js';
 
 /**
@@ -19,19 +18,7 @@ const PREFIX = 'fena';
 const redis = new Redis(REDIS_URL, { maxRetriesPerRequest: null });
 const mailer = new Mailer(redis);
 
-const worker = new Worker<EventJob>(
-  QUEUE,
-  async (job) => {
-    const result = await mailer.handle(job.data, job.attemptsMade + 1);
-    if (result !== 'sent') console.log(`${job.data.name} ${job.data.eventId}: ${result}`);
-    return result;
-  },
-  { connection: redis.duplicate(), prefix: PREFIX, concurrency: 5 },
-);
-worker.on('failed', (job, err) => {
-  const left = (job?.opts.attempts ?? 1) - (job?.attemptsMade ?? 0);
-  console.warn(`${job?.data.name} ${job?.id} failed: ${err.message}; ${left > 0 ? `${left} retries left` : 'giving up (in the failed set)'}`);
-});
+const worker = startConsumer(redis, mailer, { queue: QUEUE, prefix: PREFIX });
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.writeHead(status, {
