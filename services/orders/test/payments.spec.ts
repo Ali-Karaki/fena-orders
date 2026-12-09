@@ -114,6 +114,37 @@ describe('the payment deadline', () => {
   });
 });
 
+describe('a payment whose reply never reaches the client', () => {
+  it('is committed anyway, and the retry with the same key gets the same answer without paying twice', async () => {
+    const order = await placeOrder(t, { email: 'oliver@example.com', lines: [line('Gift Card')] });
+    const holder = t.db.createQueryRunner();
+    await holder.connect();
+    await holder.startTransaction();
+    await holder.query('SELECT id FROM orders WHERE id = $1 FOR UPDATE', [order.id]);
+
+    // The client gives up after 300 ms, while the payment is still waiting for the order lock.
+    const send = () => api(t).post(`/orders/${order.id}/payments`).set('Idempotency-Key', 'lost-reply').send({ outcome: 'succeeded' });
+    await expect(send().timeout(300)).rejects.toThrow(/timeout/i);
+    await holder.rollbackTransaction();
+    await holder.release();
+
+    // The server carries on and commits.
+    let status = '';
+    for (let i = 0; i < 50 && status !== 'confirmed'; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      [{ status }] = await t.db.query('SELECT status FROM orders WHERE id = $1', [order.id]);
+    }
+    expect(status).toBe('confirmed');
+
+    const retry = await send();
+    expect(retry.status).toBe(200);
+    expect(retry.headers['idempotent-replayed']).toBe('true');
+    expect(retry.body.status).toBe('confirmed');
+    const attempts = await t.db.query('SELECT 1 FROM payment_attempts WHERE order_id = $1', [order.id]);
+    expect(attempts).toHaveLength(1);
+  });
+});
+
 describe('a coupon on two unpaid orders (plan E7)', () => {
   it('lets the first payment use it and cancels the second order without counting it as abandoned', async () => {
     const before = await customerRow('amelia@example.com');
